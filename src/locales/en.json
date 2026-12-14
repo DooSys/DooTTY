@@ -26,6 +26,32 @@
     "unknown": "unknown",
     "beta": "Beta"
   },
+  "tools": {
+    "title": "Tools",
+    "disk": "WSL Disk Usage",
+    "scan": "Refresh",
+    "loading": "Looking for WSL 2 distributions…",
+    "unavailable": "Disk usage is available in the Windows app.",
+    "noDistributions": "No WSL 2 distributions found.",
+    "start": "Select a WSL 2 distribution to start the scan.",
+    "scanning": "Scanning {{path}} · {{count}} items examined",
+    "scanError": "Could not scan this folder. {{error}}",
+    "partial": "Partial scan. Some items are inaccessible to the default Linux user.",
+    "ready": "Sizes reflect the last scan of this folder. Refresh after cleaning up.",
+    "empty": "This folder has no visible items.",
+    "windowsUsed": "VHDX on the Windows drive",
+    "folderUsed": "Space used in this folder",
+    "path": "Linux path",
+    "explorer": "Open in File Explorer ↗",
+    "openError": "Could not open File Explorer. {{error}}",
+    "map": "Breakdown of disk usage",
+    "contents": "Folder contents, largest first",
+    "other": "Other",
+    "more": "Show more items",
+    "choose": "Select a distribution",
+    "progress": "WSL scan progress",
+    "limited": "Showing the largest {{kept}} of {{total}} items."
+  },
   "nav": {
     "appearance": "Appearance",
     "environment": "Linux environment",
@@ -213,7 +239,7 @@
     "saveUnavailable": "Saving is available in the Windows application."
   },
   "accessibility": {
-    "tabs": "Sessions and settings",
+    "tabs": "Sessions, settings and tools",
     "openSession": "Open a session",
     "newTab": "New WSL tab",
     "newTabTitle": "New tab · Ctrl+Shift+T",
@@ -266,7 +292,8 @@
   "updates": {
     "installed": "Installed version",
     "available": "Latest stable",
-    "unchecked": "Synced when settings are first opened.",
+    "unchecked": "Waiting to check versions.",
+    "notification": "Stable update available.",
     "check": "Check versions",
     "notes": "Release notes on GitHub ↗",
     "checking": "Checking versions…",

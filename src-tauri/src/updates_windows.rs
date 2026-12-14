@@ -1,4 +1,4 @@
-use dootty::updates::{installed_version, parse_release, release_url, StableRelease};
+use dootty::updates::{installed_version, parse_release, ReleaseProject, StableRelease};
 use std::{
     ffi::c_void,
     time::{Duration, Instant},
@@ -33,7 +33,7 @@ fn checked(value: i32) -> Result<(), String> {
     }
 }
 
-fn fetch_stable_release() -> Result<StableRelease, String> {
+fn fetch_stable_release(project: ReleaseProject) -> Result<StableRelease, String> {
     // Fixed public endpoint; no token, installer download, redirects or remote UI.
     unsafe {
         let agent = wide(concat!("DooTTY/", env!("CARGO_PKG_VERSION")));
@@ -48,7 +48,7 @@ fn fetch_stable_release() -> Result<StableRelease, String> {
         let host = wide("api.github.com");
         let connection = InternetHandle::new(WinHttpConnect(session.0, host.as_ptr(), 443, 0))?;
         let verb = wide("GET");
-        let path = wide("/repos/microsoft/WSL/releases/latest");
+        let path = wide(&format!("/repos/{}/releases/latest", project.repository()));
         let request = InternetHandle::new(WinHttpOpenRequest(
             connection.0,
             verb.as_ptr(),
@@ -111,15 +111,33 @@ fn fetch_stable_release() -> Result<StableRelease, String> {
             }
             bytes.extend_from_slice(&buffer[..count as usize]);
         }
-        parse_release(&bytes)
+        parse_release(project, &bytes)
     }
 }
 
 #[tauri::command]
 pub async fn wsl_latest_release() -> Result<StableRelease, String> {
-    tauri::async_runtime::spawn_blocking(fetch_stable_release)
+    tauri::async_runtime::spawn_blocking(|| fetch_stable_release(ReleaseProject::Wsl))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[derive(serde::Serialize)]
+pub struct AppRelease {
+    installed: &'static str,
+    latest: StableRelease,
+}
+
+#[tauri::command]
+pub async fn dootty_latest_release() -> Result<AppRelease, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        Ok(AppRelease {
+            installed: env!("CARGO_PKG_VERSION"),
+            latest: fetch_stable_release(ReleaseProject::DooTty)?,
+        })
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 #[derive(serde::Serialize)]
@@ -150,7 +168,7 @@ pub async fn wsl_system_info() -> Result<SystemInfo, String> {
 
 #[tauri::command]
 pub fn open_wsl_release_notes(tag: String) -> Result<(), String> {
-    let url = wide(&release_url(&tag)?);
+    let url = wide(&ReleaseProject::Wsl.release_url(&tag)?);
     let verb = wide("open");
     let result = unsafe {
         windows_sys::Win32::UI::Shell::ShellExecuteW(

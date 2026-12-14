@@ -104,6 +104,24 @@ try {
           return;
         }
         if (command === "export_terminal_text") return true;
+        if (command === "wsl_disk_usage") {
+          const bytes = 1024 ** 3;
+          if (args.directory === "/" && !window.diskIndexed) {
+            args.progress.onmessage(1250);
+            await new Promise(resolve => { window.completeDiskScan = resolve; });
+            window.diskIndexed = true;
+          }
+          return {
+            bytes,
+            vhdAllocatedBytes: 12 * bytes,
+            partial: args.directory === "/",
+            entryCount: args.directory === "/" ? 2 : 0,
+            entries: args.directory === "/" ? [
+              { name: "Données Linux", bytes: bytes * 0.75, directory: true, navigable: true },
+              { name: "archive.tar", bytes: bytes * 0.25, directory: false, navigable: false },
+            ] : [],
+          };
+        }
         if (command === "list_distributions")
           return [
             {
@@ -128,18 +146,30 @@ try {
           return { path: "C:\\Users\\developer\\.wslconfig", exists: true };
         if (command === "wsl_system_info")
           return {
-            version: "3.0.3.0",
-            details: "WSL 3.0.3.0",
+            version: window.wslInstalled ?? "3.0.3.0",
+            details: `WSL ${window.wslInstalled ?? "3.0.3.0"}`,
             status: "WSL 2",
             statusError: null,
           };
         if (command === "wsl_latest_release")
           return {
-            tag: "3.0.3",
-            version: "3.0.3",
+            tag: "3.0.4",
+            version: "3.0.4",
             publishedAt: "2026-10-09T18:21:40Z",
-            url: "https://github.com/microsoft/WSL/releases/tag/3.0.3",
+            url: "https://github.com/microsoft/WSL/releases/tag/3.0.4",
           };
+        if (command === "dootty_latest_release") {
+          const version = window.doottyStable ?? "0.1.0";
+          return {
+            installed: "0.0.9",
+            latest: {
+              tag: `v${version}`,
+              version,
+              publishedAt: null,
+              url: `https://github.com/DooSys/DooTTY/releases/tag/v${version}`,
+            },
+          };
+        }
         if (command === "wsl_overview") return { running: ["Debian"] };
         return null;
       },
@@ -147,6 +177,41 @@ try {
   }, defaults);
   await page.goto("http://127.0.0.1:1423");
   await page.locator('.session-tab[data-state="connected"]').waitFor();
+  await page.locator("#tools-toggle").click();
+  await page.locator("#disk-tool").click();
+  await page.locator('#disk-tab[aria-selected="true"]').waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await page.locator("#disk-distribution-button").click();
+  await page.getByRole("option", { name: "Debian", exact: true }).click();
+  await page.locator("#disk-progress").waitFor();
+  assert.match(await page.locator("#disk-state").textContent(), /1\s250/);
+  await page.locator('[data-tab^="terminal-"] .tab-select').first().click();
+  await page.locator("#terminal-panes").waitFor();
+  await page.locator("#disk-tab").click();
+  await page.locator("#disk-progress").waitFor();
+  await page.evaluate(() => window.completeDiskScan());
+  await page.locator("#disk-content").waitFor();
+  await page.locator("#disk-progress").waitFor({ state: "hidden" });
+  assert.match(await page.locator("#disk-vhd-bytes").textContent(), /12/);
+  assert.match(await page.locator("#disk-state").textContent(), /partielle/);
+  await page.locator("#disk-map").getByRole("button", { name: "Données Linux" }).click();
+  await page.locator("#disk-path [aria-current]").getByText("Données Linux").waitFor();
+  await page.locator("#disk-explorer").click();
+  assert.deepEqual(await page.evaluate(() => window.calls.find(call => call.command === "open_wsl_disk_folder")?.args), {
+    distribution: "Debian",
+    directory: "/Données Linux",
+  });
+  await page.locator("#disk-path").getByRole("button", { name: "/" }).click();
+  await page.locator("#disk-entries").getByText("archive.tar").waitFor();
+  await page.locator("#disk-scan").click();
+  await page.waitForFunction(() => window.calls.some(call => call.command === "wsl_disk_usage" && call.args.refresh === true));
+  assert.equal(await page.evaluate(() => window.calls.filter(call => call.command === "wsl_disk_usage" && !call.args.refresh).length), 3);
+  await page.locator("#tools-toggle").click();
+  await page.locator("#disk-tool").click();
+  assert.equal(await page.locator('[data-tab="disk"]').count(), 1);
+  await page.keyboard.press("Control+Shift+W");
+  await page.locator("#disk-pane").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#disk-tab").count(), 0);
   await page.locator("#monitor-toggle").click();
   await page.waitForFunction(() => document.querySelectorAll(".monitor-filesystem").length === 3);
   assert.equal(await page.locator(".monitor-filesystem-heading strong").first().innerText(), "/");
@@ -169,7 +234,25 @@ try {
   });
   assert(await contextPrevented(".app-brand"));
   assert(await contextPrevented("#monitoring"));
+  await page.locator("#settings-notification").waitFor();
   await page.locator("#settings-toggle").click();
+  await page.locator("#dootty-notification").waitFor();
+  await page.locator("#wsl-notification").waitFor();
+  await page.locator('[data-page="about"]').click();
+  assert.equal(await page.locator("#dootty-latest-version").textContent(), "0.1.0");
+  await page.locator("#dootty-release-notes").click();
+  assert(await page.evaluate(() => window.calls.some(call => call.command === "open_external_url"
+    && call.args.url === "https://github.com/DooSys/DooTTY/releases/tag/v0.1.0")));
+  await page.evaluate(() => { window.doottyStable = "0.0.9"; });
+  await page.locator("#dootty-check-updates").click();
+  await page.locator("#dootty-notification").waitFor({ state: "hidden" });
+  assert(await page.locator("#settings-notification").isVisible());
+  await page.locator('[data-page="management"]').click();
+  await page.evaluate(() => { window.wslInstalled = "3.0.4.0"; });
+  await page.locator("#wsl-check-updates").click();
+  await page.locator("#settings-notification").waitFor({ state: "hidden" });
+  assert.equal(await page.locator("#wsl-notification").isVisible(), false);
+  await page.locator('[data-page="general"]').click();
   assert(await contextPrevented(".settings-tab .tab-select"));
   assert(await contextPrevented("#settings-nav"));
   assert.equal(await contextPrevented("#config-directory"), false);
@@ -573,7 +656,7 @@ try {
   assert.equal(await page.locator('.session-tab.active').getAttribute('data-state'),'exited');
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: profile CRUD/default/persistence, modal combo, tab rename/duplicate, read-only input/paste blocking and live output/copy, editable full paste preview/cancel/confirm, settings save state, chrome context menus, storage cards, ConPTY cursor after clearing history, palette, export, clear, close-others confirmation, WSL exit/write-failure/stopped recovery and stale monitoring.",
+    "PASS: WSL disk tab and Explorer navigation, update indicators, profile CRUD/default/persistence, modal combo, tab rename/duplicate, read-only input/paste blocking and live output/copy, editable full paste preview/cancel/confirm, settings save state, chrome context menus, storage cards, ConPTY cursor after clearing history, palette, export, clear, close-others confirmation, WSL exit/write-failure/stopped recovery and stale monitoring.",
   );
 } finally {
   await browser?.close();

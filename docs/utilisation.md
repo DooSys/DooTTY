@@ -115,17 +115,31 @@ Le bouton de dossier ouvre le répertoire de lancement du profil, résolu dans L
 via l'Explorateur Windows. Il ne suit pas les changements de répertoire faits ensuite
 à l'intérieur du shell.
 
+## Espace disque WSL
+
+Ouvrez **Outils → Espace disque WSL**, puis sélectionnez une distribution WSL 2.
+L’analyse démarre dans un onglet et continue pendant que vous utilisez le
+terminal. Les résultats distinguent la taille du VHDX sur le disque Windows
+et l’espace occupé dans le dossier Linux. La liste et la carte mettent en
+avant les éléments les plus volumineux.
+
+Les résultats sont conservés en mémoire pour accélérer la navigation. Cliquez
+sur un dossier pour le parcourir, ou sur **Actualiser** pour recalculer la vue
+courante et ses sous-dossiers. **Ouvrir dans l’Explorateur** permet de travailler
+sur les fichiers avec les droits habituels de l’utilisateur WSL. L’analyse
+requiert les outils GNU `coreutils` et `findutils` dans la distribution.
+
 ## Gestion WSL
 
 Les commandes passent directement par le `wsl.exe` système, avec arguments séparés,
 sans PowerShell ni CMD. Les actions modificatrices demandent confirmation et une
 seule opération de gestion peut s'exécuter à la fois.
 
-Le premier accès aux paramètres vérifie la version installée, la configuration
-actuelle et la dernière publication stable Microsoft WSL sur GitHub. Les résultats
-restent en mémoire jusqu'à la fermeture de DooTTY. L'icône de synchronisation
-force une nouvelle lecture ; l'icône GitHub ouvre les notes du tag stable.
-Il n'y a aucune recherche de version au lancement de l'application.
+Au démarrage, DooTTY compare les versions installées avec les dernières
+publications stables sur GitHub. Un point bleu sur la roue dentée signale une
+mise à jour disponible. Dans les paramètres, **À propos** indique une mise à
+jour de DooTTY et **Gestion WSL** une mise à jour du moteur WSL. Chaque rubrique
+permet de relancer la vérification et d’ouvrir les notes de version.
 
 La mise à jour n'est proposée qu'après comparaison avec une version stable plus
 récente. Elle lance `wsl.exe --update --web-download` après confirmation. En cas

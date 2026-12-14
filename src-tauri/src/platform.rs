@@ -544,6 +544,200 @@ pub async fn list_distributions() -> Result<Vec<Distribution>, String> {
         .map_err(|e| e.to_string())?
 }
 
+fn disk_distribution(name: &str) -> Result<Distribution, String> {
+    distributions()?
+        .into_iter()
+        .find(|d| d.name == name && d.version == Some(2))
+        .ok_or_else(|| "WSL 2 distribution unavailable".into())
+}
+
+fn allocated_vhd_bytes(path: &str) -> Option<u64> {
+    use windows_sys::Win32::{
+        Foundation::{GetLastError, SetLastError},
+        Storage::FileSystem::{GetCompressedFileSizeW, INVALID_FILE_SIZE},
+    };
+    let path = std::fs::canonicalize(path).ok()?;
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut high = 0;
+    unsafe {
+        SetLastError(0);
+        let low = GetCompressedFileSizeW(wide.as_ptr(), &mut high);
+        if low == INVALID_FILE_SIZE && GetLastError() != 0 {
+            return None;
+        }
+        Some((u64::from(high) << 32) | u64::from(low))
+    }
+}
+
+#[derive(Default)]
+struct DiskCache {
+    distribution: String,
+    vhd_path: Option<String>,
+    root: dootty::disk_usage::Index,
+    branch: dootty::disk_usage::Index,
+}
+
+impl DiskCache {
+    fn folder(&mut self, path: &str) -> Option<&mut dootty::disk_usage::Folder> {
+        self.branch
+            .get_mut(path)
+            .or_else(|| self.root.get_mut(path))
+    }
+}
+
+fn disk_scan_args(distribution: &str, directory: &str, probe: bool) -> Vec<String> {
+    vec![
+        "--distribution".into(),
+        distribution.into(),
+        "--exec".into(),
+        "/usr/bin/timeout".into(),
+        "--kill-after=3s".into(),
+        if probe { "6s" } else { "175s" }.into(),
+        "/bin/sh".into(),
+        "-c".into(),
+        dootty::disk_usage::SCRIPT.into(),
+        "dootty-disk".into(),
+        directory.into(),
+        if probe { "probe" } else { "scan" }.into(),
+    ]
+}
+
+fn disk_scan_status(status: std::process::ExitStatus) -> Result<bool, String> {
+    match status.code() {
+        Some(0) => Ok(false),
+        Some(1) => Ok(true),
+        Some(2) => Err("Directory unavailable, unreadable or moved".into()),
+        Some(4) => Err("Directory is on another filesystem".into()),
+        Some(124 | 137) => Err("Disk scan timed out".into()),
+        _ => Err("Disk scan requires GNU coreutils and findutils inside WSL".into()),
+    }
+}
+
+#[tauri::command]
+pub async fn wsl_disk_usage(
+    distribution: String,
+    directory: String,
+    refresh: bool,
+    progress: tauri::ipc::Channel<u64>,
+) -> Result<dootty::disk_usage::Usage, String> {
+    use dootty::disk_usage;
+    use std::{
+        io::BufReader,
+        sync::Mutex,
+        time::{Duration, Instant},
+    };
+    static CACHE: Mutex<Option<DiskCache>> = Mutex::new(None);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut slot = CACHE
+            .try_lock()
+            .map_err(|_| "A disk scan is already running")?;
+        if WSL_OPERATION_BUSY.load(std::sync::atomic::Ordering::Acquire) {
+            return Err("A WSL operation is in progress".into());
+        }
+        if !disk_usage::valid_directory(&directory) {
+            return Err("Invalid Linux directory".into());
+        }
+        let distro = disk_distribution(&distribution)?;
+        if !slot.as_ref().is_some_and(|cache| {
+            cache.distribution == distribution && cache.vhd_path == distro.vhd_path
+        }) {
+            *slot = Some(DiskCache {
+                distribution: distribution.clone(),
+                vhd_path: distro.vhd_path.clone(),
+                ..DiskCache::default()
+            });
+        }
+        let cache = slot.as_mut().expect("cache initialized above");
+        if !refresh {
+            if let Some(folder) = cache.folder(&directory) {
+                if folder.checked_at.elapsed() < Duration::from_secs(8) {
+                    return Ok(folder.usage.clone());
+                }
+                // Compare immediate names and metadata without traversing any subdirectory.
+                let (status, stamp) = super::query_windows::query_stdout(
+                    &disk_scan_args(&distribution, &directory, true),
+                    Duration::from_secs(12),
+                    |stdout| disk_usage::probe(BufReader::new(stdout)),
+                )?;
+                disk_scan_status(status)?;
+                if stamp? == folder.stamp {
+                    folder.checked_at = Instant::now();
+                    return Ok(folder.usage.clone());
+                }
+            }
+        }
+
+        let _ = progress.send(0);
+        let target = directory.clone();
+        let (status, scan) = super::query_windows::query_stdout(
+            &disk_scan_args(&distribution, &directory, false),
+            Duration::from_secs(185),
+            move |stdout| {
+                disk_usage::scan(
+                    BufReader::with_capacity(64 * 1024, stdout),
+                    &target,
+                    |count| {
+                        let _ = progress.send(count);
+                    },
+                )
+            },
+        )?;
+        let partial = disk_scan_status(status)?;
+        let mut scan = scan?;
+        scan.index.finish(
+            partial || scan.incomplete,
+            distro.vhd_path.as_deref().and_then(allocated_vhd_bytes),
+        );
+        let usage = scan
+            .index
+            .get(&directory)
+            .ok_or("Missing root of disk scan")?
+            .usage
+            .clone();
+        if directory == "/" {
+            cache.root = scan.index;
+            cache.branch = disk_usage::Index::default();
+        } else {
+            cache.root.discard_subtree(&directory);
+            cache.branch = scan.index;
+        }
+        Ok(usage)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub async fn open_wsl_disk_folder(distribution: String, directory: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let distro = disk_distribution(&distribution)?;
+        if !dootty::disk_usage::valid_directory(&directory)
+            || directory.split('/').any(|part| part.ends_with([' ', '.']))
+        {
+            return Err("This Linux path cannot be opened in Windows Explorer".into());
+        }
+        let folder = dootty::paths::profile_folder(&distro.name, &directory)?;
+        if !std::path::Path::new(&folder).is_dir() {
+            return Err("Folder unavailable in Windows Explorer".into());
+        }
+        let explorer = super::wsl_path()?
+            .parent()
+            .and_then(|path| path.parent())
+            .ok_or("Windows directory unavailable")?
+            .join("explorer.exe");
+        // Explorer uses commas as command-line separators. Quote the whole UNC
+        // path even when it contains no spaces.
+        Command::new(explorer)
+            .raw_arg(format!("\"{folder}\""))
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub async fn open_storage_folder(distribution: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {

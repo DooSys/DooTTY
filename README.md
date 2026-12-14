@@ -9,7 +9,7 @@
 <p align="center"><strong>Your native WSL client.</strong></p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.0.8-00b8d9" alt="Version 0.0.8"/></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.0.9-00b8d9" alt="Version 0.0.9"/></a>
   <img src="https://img.shields.io/badge/Windows-11-0078D4" alt="Windows 11"/>
   <img src="https://img.shields.io/badge/WSL-Linux-FCC624?logo=linux&amp;logoColor=black" alt="WSL — Linux"/>
   <img src="https://img.shields.io/badge/Rust-Tauri-24C8DB?logo=rust&amp;logoColor=white" alt="Rust et Tauri"/>
@@ -38,6 +38,10 @@ environnement Linux sous Windows, avec ses distributions et ses outils au même 
   version installée, recherche de mises à jour et accès aux notes de version GitHub.
 - **Des réglages réunis** : accès à WSL Settings, au fichier de configuration
   WSL et à l’emplacement des disques VHDX depuis l’application.
+- **Espace disque WSL** : analyse des dossiers Linux par taille dans un onglet
+  et ouverture du dossier sélectionné dans l’Explorateur Windows.
+- **Mises à jour** : un point bleu dans les paramètres signale une nouvelle
+  version stable de DooTTY ou du moteur WSL.
 - **Installation et sauvegarde — Bêta** : catalogue synchronisé des distributions,
   installation, export et import de sauvegardes.
 - **Une interface à votre goût** : français ou anglais, polices à chasse fixe,
@@ -47,7 +51,7 @@ environnement Linux sous Windows, avec ses distributions et ses outils au même 
 
 ## Démarrer
 
-Téléchargez `DooTTY-0.0.8-setup.exe` depuis les
+Téléchargez `DooTTY-0.0.9-setup.exe` depuis les
 [versions GitHub](https://github.com/DooSys/DooTTY/releases). Choisissez une
 **installation personnelle** ou le **mode portable** dans un dossier de votre choix.
 Les réglages sont conservés lors des mises à jour.

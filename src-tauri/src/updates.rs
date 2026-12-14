@@ -1,5 +1,28 @@
-//! Parsing of read-only WSL/GitHub version information, independent of Windows I/O.
+//! Parsing of installed WSL versions and published GitHub releases.
 use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy)]
+pub enum ReleaseProject {
+    Wsl,
+    DooTty,
+}
+
+impl ReleaseProject {
+    pub fn repository(self) -> &'static str {
+        match self {
+            Self::Wsl => "microsoft/WSL",
+            Self::DooTty => "DooSys/DooTTY",
+        }
+    }
+
+    pub fn release_url(self, tag: &str) -> Result<String, String> {
+        version_parts(tag).ok_or("Invalid stable release tag")?;
+        Ok(format!(
+            "https://github.com/{}/releases/tag/{tag}",
+            self.repository()
+        ))
+    }
+}
 
 pub fn version_parts(value: &str) -> Option<[u32; 4]> {
     let value = value.strip_prefix('v').unwrap_or(value);
@@ -28,13 +51,6 @@ pub fn installed_version(output: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-pub fn release_url(tag: &str) -> Result<String, String> {
-    version_parts(tag).ok_or("Invalid stable WSL release tag")?;
-    Ok(format!(
-        "https://github.com/microsoft/WSL/releases/tag/{tag}"
-    ))
-}
-
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StableRelease {
@@ -44,7 +60,7 @@ pub struct StableRelease {
     pub url: String,
 }
 
-pub fn parse_release(bytes: &[u8]) -> Result<StableRelease, String> {
+pub fn parse_release(project: ReleaseProject, bytes: &[u8]) -> Result<StableRelease, String> {
     #[derive(Deserialize)]
     struct Release {
         tag_name: String,
@@ -57,7 +73,7 @@ pub fn parse_release(bytes: &[u8]) -> Result<StableRelease, String> {
     if release.draft || release.prerelease {
         return Err("The GitHub response is not a published stable release".into());
     }
-    let url = release_url(&release.tag_name)?;
+    let url = project.release_url(&release.tag_name)?;
     Ok(StableRelease {
         version: release
             .tag_name
@@ -102,19 +118,32 @@ mod tests {
             "https://evil.test",
             "99999999999.0.0",
         ] {
-            assert!(release_url(tag).is_err(), "{tag}");
+            assert!(ReleaseProject::Wsl.release_url(tag).is_err(), "{tag}");
         }
     }
     #[test]
     fn builds_the_notes_url_from_the_validated_tag() {
-        let result = parse_release(br#"{"tag_name":"v3.0.3","draft":false,"prerelease":false,"published_at":"2026-10-09T18:21:40Z","html_url":"https://untrusted.example"}"#).unwrap();
+        let response = br#"{"tag_name":"v3.0.3","draft":false,"prerelease":false,"published_at":"2026-10-09T18:21:40Z","html_url":"https://untrusted.example"}"#;
+        let result = parse_release(ReleaseProject::Wsl, response).unwrap();
         assert_eq!(result.version, "3.0.3");
         assert_eq!(
             result.url,
             "https://github.com/microsoft/WSL/releases/tag/v3.0.3"
         );
-        assert!(parse_release(br#"{"tag_name":"3.1.0","draft":false,"prerelease":true}"#).is_err());
-        assert!(parse_release(br#"{"tag_name":"3.1.0","draft":true,"prerelease":false}"#).is_err());
-        assert!(parse_release(b"not JSON").is_err());
+        assert_eq!(
+            parse_release(ReleaseProject::DooTty, response).unwrap().url,
+            "https://github.com/DooSys/DooTTY/releases/tag/v3.0.3"
+        );
+        assert!(parse_release(
+            ReleaseProject::Wsl,
+            br#"{"tag_name":"3.1.0","draft":false,"prerelease":true}"#
+        )
+        .is_err());
+        assert!(parse_release(
+            ReleaseProject::DooTty,
+            br#"{"tag_name":"3.1.0","draft":true,"prerelease":false}"#
+        )
+        .is_err());
+        assert!(parse_release(ReleaseProject::Wsl, b"not JSON").is_err());
     }
 }

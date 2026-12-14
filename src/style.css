@@ -99,9 +99,6 @@ header {
 .session-tab.active {
   background: var(--canvas, #0c0c0c);
 }
-.session-tab.settings-tab.active {
-  background: var(--canvas, #0c0c0c);
-}
 .tab-select {
   flex: 1;
   display: flex;
@@ -1160,3 +1157,142 @@ dialog > div {
 #monitor-host-available { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--accent, #74cbe5); }
 #monitor-host-available.host-full { color: var(--danger, #ff8383); }
 #monitor-host-storage p { color: var(--muted, #acb5c3); margin: 8px 0 0; font-size: 10px; line-height: 1.5; }
+
+#tools-menu {
+  inset: 42px 174px auto auto;
+  margin: 0;
+  padding: 5px;
+  color: var(--text, #ededed);
+  background: var(--floating, #2c2c2c);
+  border: 1px solid var(--border, #555);
+  border-radius: 6px;
+  box-shadow: 0 8px 18px var(--shadow, #0008);
+}
+#tools-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+#tools-menu svg { color: var(--accent, #74cbe5); }
+header:has(#tools-menu:popover-open) #tools-toggle {
+  background: var(--selected, #264c62);
+}
+#disk-pane {
+  width: 100%;
+  overflow: auto;
+  background: var(--canvas, #0c0c0c);
+}
+.disk-layout { max-width: 1040px; margin-inline: auto; padding: clamp(18px, 3vw, 32px); }
+.disk-layout h1 { margin: 0 0 18px; font-size: 23px; }
+.disk-controls, .disk-location {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.disk-controls .themed-select { width: min(235px, 46%); }
+.disk-controls #disk-scan {
+  color: var(--accent, #74cbe5);
+  background: var(--selected, #264c62);
+  border: 1px solid var(--border, #555);
+}
+.disk-controls #disk-scan:hover { border-color: var(--accent, #74cbe5); }
+.disk-state { color: var(--muted, #bbb); margin: 12px 0; overflow-wrap: anywhere; }
+#disk-progress { display: block; width: 100%; margin: 0 0 12px; accent-color: var(--accent, #74cbe5); }
+.disk-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.disk-metrics section {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border, #555);
+  border-radius: 6px;
+  background: var(--panel, #292929);
+}
+.disk-metrics span { color: var(--muted, #bbb); }
+.disk-metrics strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.disk-location { justify-content: space-between; margin: 12px 0 8px; }
+#disk-path { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; min-width: 0; }
+#disk-path button, #disk-path span { padding: 5px 7px; overflow-wrap: anywhere; }
+#disk-path button { color: var(--accent, #74cbe5); }
+#disk-path > :not(:first-child)::before { content: "›"; margin-inline-end: 8px; color: var(--muted, #bbb); }
+#disk-explorer, #disk-more { border-color: var(--border, #555); }
+#disk-explorer { flex-shrink: 0; }
+#disk-map {
+  display: flex;
+  height: 54px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#disk-map > * {
+  flex: 0 0 0;
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 54px;
+  color: #fff;
+  background: #20567d;
+  box-shadow: inset -1px 0 #fff4;
+}
+#disk-map > :nth-child(4n + 2) { background: #236657; }
+#disk-map > :nth-child(4n + 3) { background: #67477d; }
+#disk-map > :nth-child(4n + 4) { background: #775033; }
+#disk-map > .disk-map-other { background: #555e68; }
+#disk-map button:hover { filter: brightness(1.18); }
+#disk-map button:focus-visible { outline-color: white; }
+#disk-entries { list-style: none; margin: 0; padding: 0; }
+#disk-entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content minmax(6ch, max-content);
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 2px 6px;
+  border-top: 1px solid var(--border, #555);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.disk-entry-name {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 9px;
+  padding: 4px 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.disk-entry-name::before {
+  content: "";
+  flex-shrink: 0;
+  width: 10px;
+  height: 12px;
+  border: 1px solid var(--muted, #bbb);
+  border-radius: 2px;
+}
+.disk-directory::before { width: 13px; height: 9px; border-color: var(--accent, #74cbe5); }
+button.disk-directory { color: var(--accent, #74cbe5); }
+.disk-entry-share { color: var(--muted, #bbb); }
+#disk-more { margin-top: 10px; }
+
+.notification-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent, #60cdff);
+}
+#settings-toggle { position: relative; }
+#settings-notification {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  box-shadow: 0 0 0 2px var(--panel, #292929);
+}
+#settings-nav button .notification-dot { width: 8px; margin-inline-start: auto; }

@@ -20,11 +20,17 @@ export function compareVersions(installed: string, available: string): number | 
   return 0;
 }
 
-export function initializeWslUpdates(options: { native: boolean; isBusy: () => boolean; error: (error: unknown) => void }): {
+export function initializeWslUpdates(options: {
+  native: boolean;
+  isBusy: () => boolean;
+  error: (error: unknown) => void;
+  onAvailabilityChange: (available: boolean) => void;
+}): {
   refreshControls: () => void;
   canUpdate: () => boolean;
   confirmation: () => string;
   refreshInstalled: () => Promise<void>;
+  check: () => Promise<void>;
   visit: () => void;
 } {
   let visited = false;
@@ -50,6 +56,7 @@ export function initializeWslUpdates(options: { native: boolean; isBusy: () => b
     el("wsl-installed-version").textContent = installed ?? "—";
     el("wsl-available-version").textContent = release?.version ?? "—";
     const comparison = installed && release ? compareVersions(installed, release.version) : null;
+    options.onAvailabilityChange(comparison === -1);
     const status = checking ? "updates.checking" : !checkedAt ? "updates.unchecked"
       : installedError || remoteError ? "updates.cannotCompare"
       : comparison === -1 ? "updates.updateAvailable" : comparison === 0 ? "updates.upToDate"
@@ -105,7 +112,7 @@ export function initializeWslUpdates(options: { native: boolean; isBusy: () => b
   onLanguageChanged(render);
   render();
   return {
-    refreshControls, canUpdate, refreshInstalled,
+    refreshControls, canUpdate, refreshInstalled, check,
     visit: () => { if (!visited) void check(); },
     confirmation: () => t("updates.confirmUpdate", { installed: installed ?? "—", available: release?.version ?? "—" }),
   };
