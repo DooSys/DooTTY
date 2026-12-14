@@ -34,6 +34,7 @@ export function initializeMonitoring(options: { native: boolean; target: () => T
   const filesystems = document.getElementById('monitor-filesystems')!;
   const storage = document.getElementById('monitor-more')!;
   let expanded = false, paused = false, loading = false;
+  let folderLoading = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastTarget: Target | null = null;
   let error: string | null = null;
@@ -69,6 +70,7 @@ export function initializeMonitoring(options: { native: boolean; target: () => T
   function render(): void {
     const target=options.target();
     panel.hidden = !target;
+    folder.disabled = !options.native || !target || target.inactive || stopped.has(target.sessionId) || folderLoading;
     if(!target) return;
     title.textContent=target.distribution; image.src=distributionIcon(target.distribution); panel.title=target.distribution;
     panel.classList.toggle('expanded',expanded); toggle.setAttribute('aria-expanded',String(expanded));
@@ -180,7 +182,20 @@ export function initializeMonitoring(options: { native: boolean; target: () => T
   }
   toggle.onclick=()=>{ expanded=!expanded; render(); options.resize(); };
   pause.onclick=()=>{ paused=!paused; clearTimeout(timer); if(!paused) void sample(); render(); };
-  folder.onclick=async()=>{ const target=options.target(); if(!target) return; folder.disabled=true; try { await invoke('open_profile_folder',{sessionId:target.sessionId}); } catch(reason) { options.error(reason); } finally { folder.disabled=false; } };
+  folder.onclick = async () => {
+    const target = options.target();
+    if (!target || folder.disabled) return;
+    folderLoading = true;
+    render();
+    try {
+      await invoke('open_profile_folder', { sessionId: target.sessionId });
+    } catch (reason) {
+      options.error(reason);
+    } finally {
+      folderLoading = false;
+      render();
+    }
+  };
   document.addEventListener('visibilitychange',()=>{clearTimeout(timer); if(!document.hidden) void sample();});
   onLanguageChanged(render);
   return {sync};

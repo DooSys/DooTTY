@@ -528,6 +528,7 @@ try {
   assert.match(await recovery.innerText(), /WSL connection lost/);
   assert.equal(await page.locator('#monitoring').isVisible(), true);
   assert.equal(await page.locator('#monitoring').evaluate(node=>node.classList.contains('stale')), true);
+  assert.equal(await page.locator('#monitor-folder').isDisabled(), true);
   await page.evaluate(() => document.querySelector('#notice-close').click());
   assert.equal(await recovery.isVisible(), true);
   assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.command==='start_session').length),launchCount);
@@ -539,6 +540,7 @@ try {
   await recovery.locator('button').click();
   await page.waitForFunction(id => window.next > id, interruptedId);
   await page.locator('.session-tab.active[data-state=connected]').waitFor();
+  assert.equal(await page.locator('#monitor-folder').isEnabled(), true);
   assert.deepEqual(await page.evaluate(()=>window.launchProfiles[window.next]), originalProfile);
   assert.equal(await page.locator(`#${interruptedKey} .xterm-rows`).textContent(), oldBuffer);
   assert.equal(await page.locator('#monitoring').isVisible(), true);
