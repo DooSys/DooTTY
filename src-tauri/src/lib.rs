@@ -1,4 +1,5 @@
 pub mod config;
+pub mod disk_usage;
 pub mod export;
 pub mod flow;
 pub mod management;

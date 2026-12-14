@@ -26,6 +26,8 @@ import { clipboardFits, historyLines, singleFlight } from "./resources";
 import { initializeMonitoring } from "./monitoring";
 import { installTerminalLinks } from "./terminal-links";
 import { initializeTerminalWorkflow } from "./terminal-workflow";
+import { initializeDiskUsage } from "./disk-usage";
+import { initializeAppUpdates } from "./app-updates";
 
 type SessionEvent =
   | { kind: "data"; bytes: number[] }
@@ -39,6 +41,7 @@ let booted = false;
 let activeKey = "";
 let nextTab = 0;
 let settingsButton: HTMLElement | null = null;
+let diskButton: HTMLElement | null = null;
 let distributions: Distribution[] = [];
 let dirty = false;
 let savingConfig = false;
@@ -58,6 +61,9 @@ function run(task: Promise<unknown>): void {
 }
 function activeTerminal(): TerminalTab | undefined {
   return tabs.find((tab) => tab.key === activeKey);
+}
+function tabKeys(): string[] {
+  return [...el("tabs").querySelectorAll<HTMLElement>("[data-tab]")].map(tab => tab.dataset.tab!);
 }
 function updateActions(): void {
   workflow?.refresh();
@@ -83,7 +89,8 @@ function activate(key: string): void {
   closeSelects();
   activeKey = key;
   el("settings").hidden = key !== "settings";
-  el("terminal-panes").hidden = key === "settings";
+  el("disk-pane").hidden = key !== "disk";
+  el("terminal-panes").hidden = key === "settings" || key === "disk";
   el("empty-state").hidden = key !== "";
   el("search").hidden = true;
   for (const tab of tabs) {
@@ -93,11 +100,14 @@ function activate(key: string): void {
     tab.select.setAttribute("aria-selected", String(selected));
     tab.select.tabIndex = selected ? 0 : -1;
   }
-  if (settingsButton) {
-    settingsButton.classList.toggle("active", key === "settings");
-    settingsButton
-      .querySelector("[role=tab]")
-      ?.setAttribute("aria-selected", String(key === "settings"));
+  for (const [tabKey, button] of [["settings", settingsButton], ["disk", diskButton]] as const) {
+    if (!button) continue;
+    const active = key === tabKey;
+    button.classList.toggle("active", active);
+    const select = button.querySelector<HTMLButtonElement>(".tab-select")!;
+    select.setAttribute("aria-selected", String(active));
+    select.tabIndex = active ? 0 : -1;
+    if (active) select.focus();
   }
   const selected = activeTerminal();
   if (selected)
@@ -113,7 +123,7 @@ function activate(key: string): void {
 function makeTab(
   key: string,
   title: string,
-  icon: string,
+  icon: string | SVGElement,
   close: () => void,
 ): {
   button: HTMLDivElement;
@@ -129,14 +139,14 @@ function makeTab(
   select.setAttribute("role", "tab");
   const mark = document.createElement("span");
   mark.className = "tab-icon";
-  if (key !== "settings") {
+  if (typeof icon === "string") {
     const image = document.createElement("img");
     image.src = icon;
     image.alt = "";
     image.className = "tab-logo";
     mark.append(image);
   } else {
-    mark.append(el("settings-toggle").querySelector("svg")!.cloneNode(true));
+    mark.append(icon.cloneNode(true));
   }
   const label = document.createElement("span");
   label.className = "tab-title";
@@ -569,7 +579,8 @@ function newTab(distribution?: string, start = true, profile?: LaunchProfile, na
   const tab = new TerminalTab(profile ?? createProfile(config, distribution), name ?? selected?.name);
   tabs.push(tab);
   reconcileHistory();
-  if (settingsButton) el("tabs").insertBefore(tab.button, settingsButton);
+  const firstUtilityTab = el("tabs").querySelector("[data-tab=settings], [data-tab=disk]");
+  if (firstUtilityTab) el("tabs").insertBefore(tab.button, firstUtilityTab);
   activate(tab.key);
   tab.resize();
   if (start) run(tab.start());
@@ -586,15 +597,12 @@ function closeTab(tab: TerminalTab): void {
   if (wasActive)
     activate(
       tabs[Math.min(index, tabs.length - 1)]?.key ??
-        (settingsButton ? "settings" : ""),
+        (tabKeys()[0] ?? ""),
     );
   updateActions();
 }
 function cycleTabs(direction: number): void {
-  const keys = [
-    ...tabs.map((tab) => tab.key),
-    ...(settingsButton ? ["settings"] : []),
-  ];
+  const keys = tabKeys();
   if (keys.length)
     activate(
       keys[(keys.indexOf(activeKey) + direction + keys.length) % keys.length],
@@ -761,7 +769,7 @@ function openSettings(): void {
     settingsButton = makeTab(
       "settings",
       t("common.settings"),
-      "",
+      el("settings-toggle").querySelector("svg")!,
       closeSettings,
     ).button;
     settingsButton.classList.add("settings-tab");
@@ -777,7 +785,26 @@ function finishCloseSettings(): void {
   settingsButton?.remove();
   settingsButton = null;
   dirty = false;
-  if (activeKey === "settings") activate(tabs[tabs.length - 1]?.key ?? "");
+  if (activeKey === "settings") activate(tabs[tabs.length - 1]?.key ?? tabKeys()[0] ?? "");
+}
+function openDiskTab(): void {
+  const preferred = activeTerminal()?.profile.distribution || config.distribution;
+  if (!diskButton) {
+    const tab = makeTab("disk", t("tools.disk"), el("disk-tool").querySelector("svg")!, closeDiskTab);
+    diskButton = tab.button;
+    tab.select.id = "disk-tab";
+    tab.select.setAttribute("aria-controls", "disk-pane");
+  }
+  activate("disk");
+  diskButton.scrollIntoView({ block: "nearest", inline: "nearest" });
+  diskUsage.visit(preferred);
+}
+function closeDiskTab(): void {
+  const keys = tabKeys();
+  const index = keys.indexOf("disk");
+  diskButton?.remove();
+  diskButton = null;
+  if (activeKey === "disk") activate(keys[index - 1] ?? keys[index + 1] ?? "");
 }
 function closeSettings(): void {
   if (dirty) el<HTMLDialogElement>("discard-dialog").showModal();
@@ -1058,6 +1085,7 @@ document.addEventListener(
     else if (event.shiftKey && key === "w")
       action = () => {
         if (activeKey === "settings") closeSettings();
+        else if (activeKey === "disk") closeDiskTab();
         else {
           const tab = activeTerminal();
           if (tab) closeTab(tab);
@@ -1067,10 +1095,7 @@ document.addEventListener(
     else if (key === ",") action = openSettings;
     else if (!event.shiftKey && /^[1-9]$/.test(key))
       action = () => {
-        const keys = [
-          ...tabs.map((tab) => tab.key),
-          ...(settingsButton ? ["settings"] : []),
-        ];
+        const keys = tabKeys();
         const target =
           key === "9" ? keys[keys.length - 1] : keys[Number(key) - 1];
         if (target) activate(target);
@@ -1131,6 +1156,24 @@ document.addEventListener(
 );
 for (const id of ["new-tab", "menu-new", "empty-new"])
   el(id).onclick = () => newTab();
+
+function setUpdateNotification(source: "dootty" | "wsl", available: boolean): void {
+  const dot = el(`${source}-notification`);
+  dot.hidden = !available;
+  const settings = el("settings-notification");
+  settings.hidden = el("dootty-notification").hidden && el("wsl-notification").hidden;
+  for (const marker of [dot, settings]) {
+    const button = marker.closest("button")!;
+    if (marker.hidden) button.removeAttribute("aria-description");
+    else button.setAttribute("aria-description", t("updates.notification"));
+  }
+}
+
+const appUpdates = initializeAppUpdates({
+  native,
+  error: showError,
+  onAvailabilityChange: available => setUpdateNotification("dootty", available),
+});
 const wslManagement = initializeWslManagement({
   native,
   distributions: () => distributions,
@@ -1157,7 +1200,17 @@ const wslManagement = initializeWslManagement({
     for (const tab of targets) await tab.restart();
   },
   error: showError,
+  onUpdateAvailability: available => setUpdateNotification("wsl", available),
 });
+let lastBackgroundUpdateCheck = -Infinity;
+function checkUpdatesInBackground(): void {
+  const now = performance.now();
+  if (!booted || !native || now - lastBackgroundUpdateCheck < 60 * 60 * 1000) return;
+  lastBackgroundUpdateCheck = now;
+  void wslManagement.checkUpdates();
+  void appUpdates.check();
+}
+window.addEventListener("focus", checkUpdatesInBackground);
 monitoring = initializeMonitoring({
   native,
   error: showError,
@@ -1261,6 +1314,15 @@ workflow = initializeTerminalWorkflow({
   changed:updateDraft, closeMenu, error:showError, native,
 });
 initializeSelects();
+const diskUsage = initializeDiskUsage({
+  native,
+  distributions: () => distributions,
+  refreshDistributions,
+});
+el("disk-tool").onclick = () => {
+  el("tools-menu").hidePopover();
+  openDiskTab();
+};
 onLanguageChanged(() => {
   closeSelects();
   translateDocument();
@@ -1271,6 +1333,10 @@ onLanguageChanged(() => {
   if (settingsButton) {
     settingsButton.querySelector<HTMLElement>(".tab-title")!.textContent = t("common.settings");
     settingsButton.querySelector(".tab-close")!.setAttribute("aria-label", t("tabs.close", { title: t("common.settings") }));
+  }
+  if (diskButton) {
+    diskButton.querySelector<HTMLElement>(".tab-title")!.textContent = t("tools.disk");
+    diskButton.querySelector(".tab-close")!.setAttribute("aria-label", t("tabs.close", { title: t("tools.disk") }));
   }
   for (const tab of tabs) {
     tab.updateTitle();
@@ -1350,6 +1416,7 @@ async function boot(): Promise<void> {
   renderDistributionMenu();
   newTab();
   run(refreshDistributions());
+  checkUpdatesInBackground();
 }
 updateActions();
 run(boot());

@@ -1,8 +1,8 @@
 {
-  "version": "0.0.8",
+  "version": "0.0.9",
   "target": "x86_64-pc-windows-msvc",
-  "cargo_lock_sha256": "3b3e76804d48c9a2c612cf5636a6e068f6291dc0b2904603d999ded0c2481563",
-  "npm_lock_sha256": "60db04e7e8792645600524beb49be55f049d96d4daf06ee484e23f93d83d6aec",
+  "cargo_lock_sha256": "5fafd1e17c0801d77169072ed2281dc9b78a01508aa407885cc7adc3b15eaaa9",
+  "npm_lock_sha256": "f40bff13b41485dfad3f0b33fedda466f29ad4e336b1ddc5e8b12a63116df69b",
   "packages": [
     {
       "name": "@tauri-apps/api",

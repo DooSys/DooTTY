@@ -26,7 +26,8 @@ export function initializeWslManagement(options: {
   restart: (distribution: string) => Promise<void>;
   prepareRestartAll: () => () => Promise<void>;
   error: (error: unknown) => void;
-}): { refresh: () => Promise<void>; visit: () => void; visitInstallation: () => void } {
+  onUpdateAvailability: (available: boolean) => void;
+}): { refresh: () => Promise<void>; visit: () => void; visitInstallation: () => void; checkUpdates: () => Promise<void> } {
   let busy = false;
   let catalogueChecking = false;
   let catalogueVisited = false;
@@ -39,7 +40,12 @@ export function initializeWslManagement(options: {
   const dialog = element<HTMLDialogElement>("wsl-action-dialog");
   const state = element("wsl-operation-state");
   const log = element("wsl-operation-log");
-  const updates = initializeWslUpdates({ native: options.native, isBusy: () => busy || catalogueChecking, error: options.error });
+  const updates = initializeWslUpdates({
+    native: options.native,
+    isBusy: () => busy || catalogueChecking,
+    error: options.error,
+    onAvailabilityChange: options.onUpdateAvailability,
+  });
 
   function disabled(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-section="management"] button, [data-section="installation"] button').forEach(button => {
@@ -292,5 +298,5 @@ export function initializeWslManagement(options: {
   element("wsl-install").onclick = () => request({action:"install", name:value("wsl-install-name")});
   disabled();
   onLanguageChanged(render);
-  return {refresh, visit:updates.visit, visitInstallation: () => { if (!catalogueVisited) void syncCatalogue(); }};
+  return {refresh, visit:updates.visit, checkUpdates:updates.check, visitInstallation: () => { if (!catalogueVisited) void syncCatalogue(); }};
 }

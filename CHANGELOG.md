@@ -1,8 +1,13 @@
 # Changements
 
-## Non publié
+## 0.0.9 — 2026-12-14
 
+- Menu Outils à côté des paramètres, avec une analyse de l’espace disque pour chaque distribution WSL 2.
+- Affichage de l’espace occupé par le VHDX sous Windows et navigation dans les dossiers Linux par taille. Ouverture du dossier courant dans l’Explorateur pour le nettoyage.
+- Analyse automatique à la sélection d’une distribution, avec progression et mise en cache des dossiers pour la navigation.
+- Espace disque WSL dans un onglet. Points bleus dans les paramètres quand une version stable de DooTTY ou du moteur WSL est disponible.
 - Sessions WSL interrompues : bandeau persistant avec ouverture d’une nouvelle console du même profil, conservation du contenu et du dernier relevé de monitoring.
+- Alignement et espacement harmonisés pour les boutons des dialogues.
 
 ## 0.0.8 — 2026-11-10
 

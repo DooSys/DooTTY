@@ -38,6 +38,12 @@
      <path d="m9.3 3-.6 2.1-1.5.9-2.1-.5L3.3 8.6l1.5 1.6v1.7L3.3 13.5l1.8 3.1 2.1-.5 1.5.9.6 2.1h3.6l.6-2.1 1.5-.9 2.1.5 1.8-3.1-1.5-1.6v-1.7l1.5-1.6-1.8-3.1-2.1.5-1.5-.9-.6-2.1Z"/>
      <circle cx="11.1" cy="11.1" r="3"/>
     </svg>
+    <span id="settings-notification" class="notification-dot" aria-hidden="true" hidden></span>
+   </button>
+   <button id="tools-toggle" class="header-settings" type="button" popovertarget="tools-menu" data-i18n-aria-label="tools.title" data-i18n-title="tools.title">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+     <rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M3 12l7 2m4 0 7-2"/><rect x="10" y="12" width="4" height="4" rx="1"/>
+    </svg>
    </button>
    <button id="theme-toggle" class="header-settings" type="button" aria-pressed="false" data-i18n-aria-label="appearance.switchLight" data-i18n-title="appearance.switchLight" aria-label="Passer au thème clair" title="Passer au thème clair">
     <svg class="theme-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
@@ -54,6 +60,14 @@
      ✕
     </button>
    </div>
+   <nav id="tools-menu" popover data-i18n-aria-label="tools.title">
+    <button id="disk-tool" type="button" autofocus>
+     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m3 14 2.5-8h13l2.5 8M3 14h18v5H3zM6 16.5h1m3 0h1"/>
+     </svg>
+     <span data-i18n="tools.disk"></span>
+    </button>
+   </nav>
    <nav aria-label="Terminal" hidden="" id="terminal-menu">
     <div id="saved-profile-menu" role="group" data-i18n-aria-label="workflow.profiles"></div>
     <div aria-label="Distributions WSL" data-i18n-aria-label="accessibility.distributions" id="distribution-menu" role="group">
@@ -198,6 +212,7 @@
       <span class="i18n-label" data-i18n="nav.management">
        Gestion WSL
       </span>
+      <span id="wsl-notification" class="notification-dot" aria-hidden="true" hidden></span>
      </button>
      <button data-page="wsl">
       <span aria-hidden="true" class="nav-icon">
@@ -226,6 +241,7 @@
       <span class="i18n-label" data-i18n="nav.about">
        À propos
       </span>
+      <span id="dootty-notification" class="notification-dot" aria-hidden="true" hidden></span>
      </button>
     </nav>
     <form id="settings-form" novalidate="">
@@ -817,13 +833,21 @@
        <div class="setting-card">
         <span>
          <strong>
-          DooTTY 0.0.8
+          DooTTY 0.0.9
          </strong>
          <small>
           Your Linux. Your Terminal. Your Windows.
          </small>
         </span>
         <img alt="Logo DooTTY" class="brand-logo" data-i18n-alt="accessibility.logo" src="/assets/branding/app-icon.png"/>
+       </div>
+       <div class="wsl-update-card" id="dootty-updates" hidden>
+        <p><span data-i18n="updates.available"></span> <strong id="dootty-latest-version">—</strong></p>
+        <p class="hint" id="dootty-update-status" role="status"></p>
+        <div class="management-actions">
+         <button id="dootty-check-updates" type="button" data-i18n="updates.check"></button>
+         <button id="dootty-release-notes" type="button" data-i18n="updates.notes" hidden></button>
+        </div>
        </div>
        <p data-i18n="about.description">
         Un client Windows dédié à vos distributions WSL locales.
@@ -860,6 +884,33 @@
       </button>
      </footer>
     </form>
+   </section>
+   <section id="disk-pane" role="tabpanel" aria-labelledby="disk-tab" hidden>
+    <div class="disk-layout">
+     <h1 id="disk-title" data-i18n="tools.disk"></h1>
+     <div class="disk-controls">
+      <label for="disk-distribution" data-i18n="common.distribution"></label>
+      <select id="disk-distribution" data-i18n-aria-label="common.distribution" disabled></select>
+      <button class="primary" id="disk-scan" type="button" data-i18n="tools.scan" disabled></button>
+     </div>
+     <p id="disk-state" class="disk-state" role="status" tabindex="-1"></p>
+     <progress id="disk-progress" data-i18n-aria-label="tools.progress" hidden></progress>
+     <section id="disk-content" hidden>
+      <div class="disk-metrics">
+       <section><span data-i18n="tools.windowsUsed"></span><strong id="disk-vhd-bytes"></strong></section>
+       <section><span data-i18n="tools.folderUsed"></span><strong id="disk-folder-bytes"></strong></section>
+      </div>
+      <div class="disk-location">
+       <nav id="disk-path" data-i18n-aria-label="tools.path"></nav>
+       <button id="disk-explorer" type="button" data-i18n="tools.explorer"></button>
+      </div>
+      <p id="disk-explorer-error" class="disk-state" role="alert" hidden></p>
+      <div id="disk-map" role="group" data-i18n-aria-label="tools.map" hidden></div>
+      <ul id="disk-entries" data-i18n-aria-label="tools.contents"></ul>
+      <button id="disk-more" type="button" data-i18n="tools.more" hidden></button>
+      <p id="disk-limited" class="disk-state" hidden></p>
+     </section>
+    </div>
    </section>
   </main>
   <dialog aria-labelledby="wsl-action-title" id="wsl-action-dialog">

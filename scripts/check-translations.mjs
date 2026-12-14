@@ -37,7 +37,7 @@ const html = await readFile(path.join(project, 'index.html'), 'utf8');
 for (const match of html.matchAll(/data-i18n(?:-(?:aria-label|title|placeholder|alt))?="([^"]+)"/g)) {
   if (!(match[1] in base)) throw new Error(`index.html: unknown translation key ${match[1]}`);
 }
-for (const file of ['main.ts','select.ts','settings.ts','transport.ts','wsl-management.ts','wsl-updates.ts','monitoring.ts']) {
+for (const file of ['main.ts','select.ts','settings.ts','transport.ts','wsl-management.ts','wsl-updates.ts','app-updates.ts','monitoring.ts','disk-usage.ts']) {
   const source = await readFile(path.join(project, 'src', file), 'utf8');
   for (const match of source.matchAll(/\bt\("([\w.]+)"/g)) {
     if (!(match[1] in base)) throw new Error(`${file}: unknown translation key ${match[1]}`);

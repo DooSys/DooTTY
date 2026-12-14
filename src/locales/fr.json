@@ -26,6 +26,32 @@
     "unknown": "inconnu",
     "beta": "Bêta"
   },
+  "tools": {
+    "title": "Outils",
+    "disk": "Espace disque WSL",
+    "scan": "Actualiser",
+    "loading": "Recherche des distributions WSL 2…",
+    "unavailable": "L’analyse de disque est disponible dans l’application Windows.",
+    "noDistributions": "Aucune distribution WSL 2 détectée.",
+    "start": "Sélectionnez une distribution WSL 2 pour lancer l’analyse.",
+    "scanning": "Analyse de {{path}} · {{count}} éléments parcourus",
+    "scanError": "Analyse impossible. {{error}}",
+    "partial": "Analyse partielle. Certains éléments sont inaccessibles avec les droits de l’utilisateur Linux par défaut.",
+    "ready": "Les tailles correspondent à la dernière analyse du dossier. Actualisez après un nettoyage.",
+    "empty": "Aucun élément visible dans ce dossier.",
+    "windowsUsed": "VHDX sur le disque Windows",
+    "folderUsed": "Espace occupé dans ce dossier",
+    "path": "Chemin Linux",
+    "explorer": "Ouvrir dans l’Explorateur ↗",
+    "openError": "Ouverture impossible. {{error}}",
+    "map": "Répartition de l’espace par élément",
+    "contents": "Contenu du dossier par taille décroissante",
+    "other": "Autres",
+    "more": "Afficher plus d’éléments",
+    "choose": "Sélectionner une distribution",
+    "progress": "Progression de l’analyse WSL",
+    "limited": "{{kept}} éléments sur {{total}} affichés, les plus volumineux en premier."
+  },
   "nav": {
     "appearance": "Apparence",
     "environment": "Environnement Linux",
@@ -213,7 +239,7 @@
     "saveUnavailable": "Enregistrement disponible dans l’application Windows."
   },
   "accessibility": {
-    "tabs": "Sessions et paramètres",
+    "tabs": "Sessions, paramètres et outils",
     "openSession": "Ouvrir une session",
     "newTab": "Nouvel onglet WSL",
     "newTabTitle": "Nouvel onglet · Ctrl+Maj+T",
@@ -266,7 +292,8 @@
   "updates": {
     "installed": "Version installée",
     "available": "Dernière stable",
-    "unchecked": "Synchronisation au premier accès aux paramètres.",
+    "unchecked": "Vérification des versions en attente.",
+    "notification": "Mise à jour stable disponible.",
     "check": "Vérifier les versions",
     "notes": "Notes de version sur GitHub ↗",
     "checking": "Vérification des versions…",
